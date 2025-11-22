@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ashish Kumar Anand | The Journey</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&family=Pacifico&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --sky-top: #4facfe;
+            --sky-bot: #00f2fe;
+            --grass-color: #76c96e;
+            --track-rail: #000000;
+            --sleeper-color: #000000;
+            --train-body: #e74c3c;
+            --train-cabin: #2980b9;
+            --train-accent: #f1c40f;
+            --text-color: #2c3e50;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(to bottom, var(--sky-top), var(--sky-bot));
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* --- LOADING SCREEN --- */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #111;
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 1s ease-out;
+        }
+
+        .loader-text {
+            color: white;
+            font-family: 'Pacifico', cursive;
+            font-size: 3rem;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeInUp 2s forwards;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .loader-sub {
+            color: var(--train-accent);
+            font-family: 'Fredoka One', cursive;
+            margin-top: 10px;
+            font-size: 1.5rem;
+            opacity: 0;
+            animation: fadeInUp 2s 1s forwards;
+            text-align: center;
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* --- SCENERY --- */
+        .clouds {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* --- THE WORLD (SCROLL CONTAINER) --- */
+        #world {
+            display: flex;
+            height: 100vh;
+            width: 800vw;
+            position: relative;
+            transition: transform 2s cubic-bezier(0.25, 0.1, 0.25, 1);
+            will-change: transform;
+        }
+
+        .ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 25vh;
+            background-color: var(--grass-color);
+            border-top: 15px solid #58a550;
+            z-index: 1;
+        }
+
+        /* --- THE INFINITE TRACK --- */
+        .track-container {
+            position: absolute;
+            bottom: 15vh;
+            width: 100%;
+            height: 40px;
+            z-index: 2;
+        }
+
+        .rail {
+            position: absolute;
+            width: 100%;
+            height: 6px;
+            background: #333;
+        }
+
+        .rail.top {
+            top: 0;
+        }
+
+        .rail.bottom {
+            bottom: 0;
+        }
+
+        .sleepers {
+            position: absolute;
+            top: 5px;
+            left: 0;
+            width: 100%;
+            height: 30px;
+            background-image: repeating-linear-gradient(90deg,
+                    transparent,
+                    transparent 40px,
+                    var(--sleeper-color) 40px,
+                    var(--sleeper-color) 55px);
+        }
+
+        /* --- STATIONS --- */
+        .station {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-shrink: 0;
+            z-index: 5;
+        }
+
+        /* The Pole/Sign */
+        .sign-pole {
+            position: absolute;
+            bottom: 15vh;
+            width: 12px;
+            height: 250px;
+            background: #444;
+            z-index: 10;
+            border-radius: 5px;
+        }
+
+        .sign-board {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: var(--train-accent);
+            padding: 10px 25px;
+            border-radius: 8px;
+            border: 3px solid #fff;
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.5rem;
+            white-space: nowrap;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            z-index: 11;
+        }
+
+        /* --- INFO BOARD (FIXED HEIGHT HERE) --- */
+        .info-board {
+            position: absolute;
+            bottom: 40vh;
+            /* Start high */
+            background: white;
+            width: 85%;
+            max-width: 700px;
+            max-height: 0;
+            overflow: hidden;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            transform: scale(0.8) translateY(50px);
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 8;
+            border: 5px solid var(--train-cabin);
+        }
+
+        .info-content {
+            padding: 2rem;
+            overflow-y: auto;
+            /* Limit internal height so it doesn't overflow screen top */
+            max-height: 45vh;
+        }
+
+        /* Active State for Station */
+        .station.active .info-board {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+            max-height: 60vh;
+
+            /* --- FIXED: INCREASED BOTTOM MARGIN TO CLEAR TRAIN --- */
+            bottom: 35vh;
+
+            z-index: 12;
+        }
+
+        h2 {
+            color: var(--train-body);
+            font-family: 'Fredoka One';
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+            text-transform: uppercase;
+            border-bottom: 2px dashed #ddd;
+            padding-bottom: 10px;
+        }
+
+        p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #555;
+            margin-bottom: 10px;
+        }
+
+        .highlight {
+            color: var(--train-cabin);
+            font-weight: bold;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #eee;
+            padding: 5px 10px;
+            border-radius: 15px;
+            margin: 3px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* --- THE TRAIN --- */
+        #train-wrapper {
+            position: fixed;
+            bottom: 15.5vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 320px;
+            height: 160px;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .train-chassis {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .is-moving .train-chassis {
+            animation: chug 0.2s infinite alternate ease-in-out;
+        }
+
+        .engine-body {
+            position: absolute;
+            bottom: 25px;
+            left: 40px;
+            width: 160px;
+            height: 90px;
+            background: var(--train-body);
+            border-radius: 20px 10px 0 0;
+            border: 3px solid #000;
+            box-shadow: inset -10px 0 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .cabin {
+            position: absolute;
+            bottom: 25px;
+            left: 190px;
+            width: 90px;
+            height: 130px;
+            background: var(--train-cabin);
+            border-radius: 10px 10px 0 0;
+            border: 3px solid #000;
+        }
+
+        .roof {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            width: 110%;
+            height: 15px;
+            background: #000;
+            border-radius: 10px;
+        }
+
+        .window {
+            position: absolute;
+            top: 20px;
+            left: 15px;
+            width: 60px;
+            height: 50px;
+            background: #b3e5fc;
+            border: 3px solid #000;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .window::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, rgba(255, 255, 255, 0.6) 0%, transparent 60%);
+        }
+
+        .chimney {
+            position: absolute;
+            bottom: 115px;
+            left: 70px;
+            width: 40px;
+            height: 40px;
+            background: #000;
+            border-radius: 5px;
+        }
+
+        .chimney-top {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            width: 60px;
+            height: 15px;
+            background: var(--train-accent);
+            border-radius: 5px;
+            border: 2px solid #000;
+        }
+
+        .cowcatcher {
+            position: absolute;
+            bottom: 25px;
+            left: 10px;
+            width: 30px;
+            height: 60px;
+            background: #555;
+            clip-path: polygon(0 100%, 100% 100%, 100% 0);
+            border-right: 3px solid #000;
+        }
+
+        .wheels-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 50px;
+        }
+
+        .wheel {
+            position: absolute;
+            bottom: 0;
+            background: #222;
+            border: 3px solid #ddd;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .wheel-inner {
+            width: 70%;
+            height: 7px;
+            background: #ddd;
+            border-radius: 5px;
+        }
+
+        .w-small {
+            width: 40px;
+            height: 40px;
+        }
+
+        .w-big {
+            width: 60px;
+            height: 60px;
+        }
+
+        .w1 {
+            left: 50px;
+        }
+
+        .w2 {
+            left: 100px;
+        }
+
+        .w3 {
+            left: 200px;
+        }
+
+        .is-moving .wheel {
+            animation: spin 0.5s linear infinite;
+        }
+
+        .smoke-container {
+            position: absolute;
+            top: -20px;
+            left: 60px;
+        }
+
+        .puff {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: white;
+            border-radius: 50%;
+            opacity: 0;
+        }
+
+        .is-moving .puff {
+            animation: smoke 1.5s ease-out infinite;
+        }
+
+        .is-moving .puff:nth-child(2) {
+            animation-delay: 0.5s;
+        }
+
+        .is-moving .puff:nth-child(3) {
+            animation-delay: 1s;
+        }
+
+        /* --- CONTROLS --- */
+        .control-dock {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 900px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: flex;
+            justify-content: space-between;
+            overflow-x: auto;
+            scrollbar-width: none;
+            gap: 10px;
+            z-index: 100;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .control-dock::-webkit-scrollbar {
+            display: none;
+        }
+
+        .nav-btn {
+            flex: 0 0 auto;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 30px;
+            background: transparent;
+            color: #555;
+            font-family: 'Fredoka One';
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .nav-btn:hover {
+            background: rgba(0, 0, 0, 0.05);
+            transform: translateY(-2px);
+        }
+
+        .nav-btn.active {
+            background: var(--train-body);
+            color: white;
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4);
+        }
+
+        /* --- FORM --- */
+        .form-box {
+            margin-top: 15px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            font-family: 'Nunito';
+            transition: 0.3s;
+        }
+
+        .form-input:focus {
+            border-color: var(--train-cabin);
+            outline: none;
+        }
+
+        .send-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--train-cabin);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Fredoka One';
+            cursor: pointer;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes chug {
+            0% {
+                transform: translateY(0);
+            }
+
+            100% {
+                transform: translateY(-3px);
+            }
+        }
+
+        @keyframes smoke {
+            0% {
+                opacity: 0.8;
+                transform: translateY(0) scale(0.5) translateX(0);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateY(-60px) scale(2) translateX(-30px);
+            }
+        }
+
+        /* --- MOBILE RESPONSIVE --- */
+        @media (max-width: 768px) {
+            #train-wrapper {
+                transform: translateX(-50%) scale(0.7);
+                bottom: 16vh;
+            }
+
+            .sign-pole {
+                height: 180px;
+                bottom: 14vh;
+            }
+
+            .sign-board {
+                font-size: 1.2rem;
+                padding: 8px 15px;
+            }
+
+            /* FIXED: Ensure mobile board is way above the train */
+            .info-board {
+                width: 94%;
+                bottom: 35vh !important;
+            }
+
+            .station.active .info-board {
+                max-height: 50vh;
+                bottom: 35vh !important;
+            }
+
+            h2 {
+                font-size: 1.8rem;
+            }
+
+            .control-dock {
+                padding: 10px;
+                width: 95%;
+                bottom: 10px;
+                justify-content: flex-start;
+            }
+
+            .nav-btn {
+                font-size: 0.8rem;
+                padding: 10px 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loader">
+        <div class="loader-text">Welcome to the World of</div>
+        <div class="loader-sub">Ashish Kumar Anand</div>
+    </div>
+
+    <div class="clouds" id="cloud-layer">
+    </div>
+
+    <div id="train-wrapper">
+        <div class="smoke-container">
+            <div class="puff"></div>
+            <div class="puff"></div>
+            <div class="puff"></div>
+        </div>
+        <div class="train-chassis">
+            <div class="chimney">
+                <div class="chimney-top"></div>
+            </div>
+            <div class="cowcatcher"></div>
+            <div class="engine-body"></div>
+            <div class="cabin">
+                <div class="roof"></div>
+                <div class="window"></div>
+            </div>
+        </div>
+        <div class="wheels-container">
+            <div class="wheel w-small w1">
+                <div class="wheel-inner"></div>
+            </div>
+            <div class="wheel w-small w2">
+                <div class="wheel-inner"></div>
+            </div>
+            <div class="wheel w-big w3">
+                <div class="wheel-inner"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="world">
+
+        <div class="track-container">
+            <div class="rail top"></div>
+            <div class="sleepers"></div>
+            <div class="rail bottom"></div>
+        </div>
+        <div class="ground"></div>
+
+        <div class="station" id="st-0">
+            <div class="sign-pole">
+                <div class="sign-board">PROFILE</div>
+            </div>
+            <div class="info-board">
+                <div class="info-content">
+                    <div style="text-align:center;">
+                        <img src="./photo.jpg"
+                            onerror="this.src='https://cdn-icons-png.flaticon.com/512/3048/3048122.png'"
+                            style="width:100px; height:100px; border-radius:50%; border:4px solid var(--train-accent); object-fit:cover;">
+                    </div>
+                    <h2>Ashish Kumar Anand</h2>
+                    <p class="highlight" style="text-align:center;">Assistant Professor @ LPU</p>
+                    <p>I am a passionate educator and developer bridging the gap between theory and code. Currently
+                        working in the School of Computer Application at Lovely Professional University.</p>
+                    <div style="margin-top:10px; text-align:center;">
+                        <span class="tag">📍 Phagwara, PB</span>
+                        <span class="tag">🚀 Ph.D Scholar</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="station" id="st-1">
+            <div class="sign-pole">
+                <div class="sign-board">EDUCATION</div>
+            </div>
+            <div class="info-board">
+                <div class="info-content">
+                    <h2>My Journey</h2>
+                    <div style="margin-bottom:15px;">
+                        <div class="highlight">2026 - Present</div>
+                        <h3 style="color:#333;">Ph.D.</h3>
+                        <p>Lovely Professional University (Punjab)</p>
+                    </div>
+                    <div style="margin-bottom:15px;">
+                        <div class="highlight">2021 - 2023</div>
+                        <h3 style="color:#333;">MCA (Full Stack)</h3>
+                        <p>Lovely Professional University</p>
+                    </div>
+                    <div>
+                        <div class="highlight">2017 - 2020</div>
+                        <h3 style="color:#333;">BCA</h3>
+                        <p>B.N.Mandal University (Bihar)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="station" id="st-2">
+            <div class="sign-pole">
+                <div class="sign-board">EXPERIENCE</div>
+            </div>
+            <div class="info-board">
+                <div class="info-content">
+                    <h2>Career Track</h2>
+                    <div style="border-left: 4px solid var(--train-body); padding-left: 15px; margin-bottom: 20px;">
+                        <p class="highlight">CURRENT</p>
+                        <h3>Assistant Professor</h3>
+                        <p><strong>LPU, School of Computer Application</strong><br>Teaching Deep Learning, C
+                            Programming, and mentoring future tech leaders.</p>
+                    </div>
+                    <div style="border-left: 4px solid #999; padding-left: 15px;">
+                        <p class="highlight">2023 - 2025</p>
+                        <h3>Assistant Professor</h3>
+                        <p><strong>Parul University</strong><br>Department of Diploma Studies.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="station" id="st-3">
+            <div class="sign-pole">
+                <div class="sign-board">SKILLS</div>
+            </div>
+            <div class="info-board">
+                <div class="info-content">
+                    <h2>Toolbox</h2>
+                    <p><strong>Programming:</strong></p>
+                    <div>
+                        <span class="tag">C/C++</span>
+                        <span class="tag">Java</span>
+                        <span class="tag">Python</span>
+                        <span class="tag">PHP</span>
+                    </div>
+                    <p style="margin-top:15px;"><strong>Web & AI:</strong></p>
+                    <div>
+                        <span class="tag">HTML5</span>
+                        <span class="tag">CSS3</span>
+                        <span class="tag">JavaScript</span>
+                        <span class="tag">MySQL</span>
+                        <span class="tag">Deep Learning</span>
+                    </div>
+                    <p style="margin-top:15px;"><strong>Tools:</strong></p>
+                    <div>
+                        <span class="tag">VS Code</span>
+                        <span class="tag">Jupyter</span>
+                        <span class="tag">Colab</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="station" id="st-4">
+            <div class="sign-pole">
+                <div class="sign-board">RESEARCH</div>
+            </div>
+            <div class="info-board">
+                <div class="info-content">
+                    <h2>Publications</h2>
+                    <div
+                        style="background:#f9f9f9; border:2px solid var(--train-cabin); border-radius:10px; padding:15px;">
+                        <span class="tag" style="background:var(--train-accent);">SCOPUS Q2</span>
+                        <h3 style="margin-top:10px; color:#333;">AI in Local Governance</h3>
+                        <p><strong>2025</strong></p>
+                        <p>A comprehensive study on the opportunities and challenges of implementing Artificial
+                            Intelligence in Smart Self-Government systems.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="station" id="st-5">
+            <div class="sign-pole">
+                <div class="sign-board">CONTACT</div>
+            </div>
+            <div class="info-board">
+                <div class="info-content">
+                    <h2>Get In Touch</h2>
+                    <div style="display:flex; gap:10px; justify-content:center; margin-bottom:15px;">
+                        <a href="https://www.linkedin.com/in/ashishkranand" target="_blank" class="tag"
+                            style="text-decoration:none; cursor:pointer;">LinkedIn</a>
+                        <a href="mailto:ashishraj5296@gmail.com" class="tag"
+                            style="text-decoration:none; cursor:pointer;">Email</a>
+                    </div>
+                    <form id="contact-form" class="form-box">
+                        <input type="text" name="name" class="form-input" placeholder="Your Name" required>
+                        <input type="email" name="email" class="form-input" placeholder="Your Email" required>
+                        <textarea name="message" class="form-input" rows="3" placeholder="Message..."
+                            required></textarea>
+                        <button type="submit" class="send-btn" id="submit-btn">Send Message</button>
+                        <div id="form-status" style="margin-top:10px; text-align:center; font-weight:bold;"></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="control-dock">
+        <button class="nav-btn active" onclick="travelTo(0)">Profile</button>
+        <button class="nav-btn" onclick="travelTo(1)">Education</button>
+        <button class="nav-btn" onclick="travelTo(2)">Experience</button>
+        <button class="nav-btn" onclick="travelTo(3)">Skills</button>
+        <button class="nav-btn" onclick="travelTo(4)">Research</button>
+        <button class="nav-btn" onclick="travelTo(5)">Contact</button>
+    </div>
+
+    <script>
+        // === 1. LOADING SEQUENCE ===
+        window.onload = () => {
+            const loader = document.getElementById('loader');
+
+            // Wait 3.5 seconds for text animation then fade out
+            setTimeout(() => {
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    // Initialize first station
+                    activateStation(0);
+                }, 1000);
+            }, 3500);
+
+            // Create Clouds
+            createClouds();
+        };
+
+        function createClouds() {
+            const cloudContainer = document.getElementById('cloud-layer');
+            for (let i = 0; i < 8; i++) {
+                const cloud = document.createElement('div');
+                cloud.style.position = 'absolute';
+                cloud.style.background = 'white';
+                cloud.style.borderRadius = '50px';
+                cloud.style.opacity = '0.8';
+
+                // Random sizes
+                const w = 100 + Math.random() * 100;
+                cloud.style.width = w + 'px';
+                cloud.style.height = (w * 0.4) + 'px';
+
+                // Random Position
+                cloud.style.top = (Math.random() * 40) + '%';
+                cloud.style.left = (Math.random() * 100) + 'vw';
+
+                // Pseudo elements for fluffiness
+                cloud.innerHTML = `<div style="position:absolute; width:${w * 0.5}px; height:${w * 0.5}px; background:white; border-radius:50%; top:-${w * 0.25}px; left:${w * 0.15}px;"></div>
+                                   <div style="position:absolute; width:${w * 0.4}px; height:${w * 0.4}px; background:white; border-radius:50%; top:-${w * 0.15}px; left:${w * 0.45}px;"></div>`;
+
+                cloudContainer.appendChild(cloud);
+            }
+        }
+
+        // === 2. TRAIN LOGIC ===
+        let currentStation = 0;
+        const world = document.getElementById('world');
+        const trainWrapper = document.getElementById('train-wrapper');
+        const stations = document.querySelectorAll('.station');
+        const navBtns = document.querySelectorAll('.nav-btn');
+
+        function travelTo(index) {
+            if (index === currentStation) return;
+
+            // Update UI buttons
+            navBtns.forEach(btn => btn.classList.remove('active'));
+            navBtns[index].classList.add('active');
+
+            // 1. Close current board
+            stations.forEach(st => st.classList.remove('active'));
+
+            // 2. Start Movement
+            trainWrapper.classList.add('is-moving'); // Trigger wheels & smoke
+
+            // 3. Move World (Simulate train moving right by moving world left)
+            const distance = index * 100;
+            world.style.transform = `translateX(-${distance}vw)`;
+
+            // 4. Parallax Clouds (Move slower)
+            document.getElementById('cloud-layer').style.transform = `translateX(-${distance * 0.2}px)`;
+
+            // 5. Arrival Logic
+            // Calculate time based on distance (basic logic)
+            const travelTime = 2000; // Matches CSS transition
+
+            setTimeout(() => {
+                // Stop Train
+                trainWrapper.classList.remove('is-moving');
+
+                // Open new board
+                activateStation(index);
+                currentStation = index;
+
+            }, travelTime);
+        }
+
+        function activateStation(index) {
+            stations[index].classList.add('active');
+        }
+
+        // === 3. FORM LOGIC (FORMSPREE) ===
+        const form = document.getElementById("contact-form");
+        const statusDiv = document.getElementById("form-status");
+        const submitBtn = document.getElementById("submit-btn");
+        const FORMSPREE_ID = 'xkgylloo'; // Replace with yours
+
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const data = new FormData(event.target);
+            submitBtn.disabled = true;
+            submitBtn.innerText = "Transmitting...";
+
+            try {
+                const response = await fetch(`https://formspree.io/f/${FORMSPREE_ID}`, {
+                    method: "POST",
+                    body: data,
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (response.ok) {
+                    statusDiv.innerHTML = "Message Delivered!";
+                    statusDiv.style.color = "green";
+                    form.reset();
+                } else {
+                    statusDiv.innerHTML = "Connection Failed.";
+                    statusDiv.style.color = "red";
+                }
+            } catch (error) {
+                statusDiv.innerHTML = "Error.";
+                statusDiv.style.color = "red";
+            }
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Send Message";
+        });
+
+    </script>
+</body>
+
+</html>
